@@ -24,6 +24,11 @@ STEERING_MODES = {
 }
 
 
+# FordLowSpeedFactor / FordLowSpeedBelow param index -> BluePilot settings (angle steering only)
+LOW_SPEED_FACTORS = (1.0, 1.1, 1.2, 1.3, 1.4, 1.5)
+LOW_SPEED_BELOW_KPH = (20, 25, 30, 35, 40, 50)
+
+
 def _text(v) -> str:
   # the library parses bools as "1"/"0" and numbers from text
   if isinstance(v, bool):
@@ -44,6 +49,13 @@ def load_settings() -> dict[str, str]:
   except Exception:
     mode = 0
   settings["disable_BP_lat_UI"], settings["FordPrefLateralControl"] = STEERING_MODES.get(mode, STEERING_MODES[0])
+  try:
+    factor = LOW_SPEED_FACTORS[int(Params().get("FordLowSpeedFactor") or 0)]
+    below = LOW_SPEED_BELOW_KPH[int(Params().get("FordLowSpeedBelow") or 0)]
+  except Exception:
+    factor, below = 1.0, 30
+  if factor != 1.0:
+    settings["FordLowSpeedFactor_ang"], settings["FordLowSpeedBoostBelow_ang"] = _text(factor), _text(below)
   return settings
 
 

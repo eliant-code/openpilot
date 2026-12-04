@@ -31,6 +31,21 @@ class DrivingLayoutMici(NavScroller):
                                                     "Change with the car off; it applies at the next drive.")
     ford_steering.set_visible(lambda: ui_state.CP is not None and ui_state.CP.brand == "ford")
     ford_steering.set_enabled(lambda: ui_state.is_offroad())
+    # FordLowSpeedFactor / FordLowSpeedBelow: index = option order (selfdrive/car/bluepilot.py). Read at car start.
+    ford_low_speed = BigMultiParamToggle("low-speed steering", "FordLowSpeedFactor", ["standard", "+10%", "+20%", "+30%", "+40%", "+50%"],
+                                         description="Angle steering only. Steers harder into tight bends at low speed. " +
+                                                     "Try +20-30% if the car runs wide in tight corners; reduce if it feels twitchy.\n" +
+                                                     "Change with the car off; it applies at the next drive.")
+    ford_low_speed_below = BigMultiParamToggle("low-speed steering below", "FordLowSpeedBelow",
+                                               ["20 km/h", "25 km/h", "30 km/h", "35 km/h", "40 km/h", "50 km/h"],
+                                               description="The speed the low-speed steering applies below. It fades out over " +
+                                                           "the next 10 km/h.\n" +
+                                                           "Change with the car off; it applies at the next drive.")
+    for w in (ford_low_speed, ford_low_speed_below):
+      w.set_visible(lambda: ui_state.CP is not None and ui_state.CP.brand == "ford" and ui_state.params.get("FordSteeringMode") in (0, None))
+      w.set_enabled(lambda: ui_state.is_offroad())
+    ford_low_speed_below.set_visible(lambda: ui_state.CP is not None and ui_state.CP.brand == "ford" and
+                                     ui_state.params.get("FordSteeringMode") in (0, None) and ui_state.params.get("FordLowSpeedFactor") not in (0, None))
     # FordFollowSpeedSigns: read at car start (selfdrive/car/bluepilot.py)
     self._ford_speed_signs = ford_speed_signs = BigParamControl("follow speed signs", "FordFollowSpeedSigns",
                                        description="Self-drive cruise only. Your cruise set speed follows the speed signs, " +
@@ -48,6 +63,8 @@ class DrivingLayoutMici(NavScroller):
       self._personality_toggle,
       self._initial_cruise_speed,
       ford_steering,
+      ford_low_speed,
+      ford_low_speed_below,
       ford_speed_signs,
       ldw_toggle,
       always_on_dm_toggle,
