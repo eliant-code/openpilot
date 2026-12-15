@@ -1,8 +1,60 @@
-> **EliPilot** is a personal fork of [openpilot](https://github.com/commaai/openpilot) by comma.ai, with
-> [BluePilot](https://github.com/BluePilotDev/bluepilot-lateral)'s Ford lateral control (angle and curvature modes).
-> **It ships a modified Ford safety model**: the panda safety allows signals and ranges that upstream's Ford safety
-> blocks. The full safety test suite, including BluePilot's tests, is kept and must pass (`.github/workflows` in the
-> opendbc fork). EliPilot is not affiliated with or endorsed by comma.ai or Ford Motor Company.
+# EliPilot 1.0
+
+EliPilot is a personal fork of [openpilot 1.0](https://github.com/commaai/openpilot/commit/5df3948e31e94c423a7402d06a19d7c3cf64383d)
+for a Ford Focus Mk4 and a comma four. It combines [BluePilot](https://github.com/BluePilotDev/bluepilot-lateral)
+steering with a choice of Ford or EliPilot cruise control.
+
+**Check your installation** in **Settings → Software**. The version should read **1.0** and the branch
+should be **`elipilot`**. The installer at `openpilot.comma.ai` installs comma.ai’s standard release.
+
+> **Driver assistance only.** Stay attentive and ready to steer or brake. EliPilot can miss traffic lights,
+> stop signs and speed signs. Its modified Ford safety code allows some signals and ranges that upstream
+> openpilot blocks. EliPilot is independent of comma.ai and Ford Motor Company. Neither endorses it.
+
+## Choosing who controls speed
+
+Select **Settings → Developer → Cruise control mode** with the car switched off. The change takes
+effect on the next drive. Your steering selection stays the same in both modes.
+
+| Mode | What happens when engaged |
+| --- | --- |
+| **Ford** | Ford’s adaptive cruise controls acceleration and braking, including Ford’s intelligent speed-sign mode when enabled. EliPilot assists with steering. |
+| **Self-drive** | EliPilot controls acceleration and braking. Autospeed treats the set speed as a maximum and can slow for curves, traffic or red lights. |
+
+In **Self-drive**, **Settings → Driving → Follow speed signs** lets a new sign change the maximum
+speed using the tolerance learned from Ford’s camera. The tile shows the saved tolerance once known.
+Cruise buttons let you override the maximum until the next sign change. Check the displayed speed.
+
+## Other comma four settings
+
+| Where to look | What you can change |
+| --- | --- |
+| Driving → Ford steering | **Angle** and **Curvature (Ford)** use BluePilot. **Curvature (default)** uses openpilot’s standard Ford steering. |
+| Driving → Low-speed steering | In Angle mode, choose the steering strength. With a boost selected, **Low-speed steering below** sets the speed threshold. |
+| Driving → Driving personality | In Self-drive, Aggressive follows more closely. Relaxed uses Standard’s following distance with gentler acceleration. |
+| Driving → Always-on driver monitor | Enable attention monitoring while disengaged. Version 1.0 can still issue sleep alerts with this setting off. |
+| Device → Stay on after car off | Choose Default, 15, 30 or 60 minutes. Low battery voltage can trigger an earlier shutdown. |
+| Software → Update error | If an update fails, tap this tile to see the latest error before rebooting. |
+
+Change steering and speed-sign settings with the car off. They apply on the next drive.
+
+## Updates and testing
+
+The **`elipilot`** branch delivers updates to the device. It uses the standard driving and driver-monitoring
+models on the comma four. [EliPilot’s downloader](lfs.py) skips the three files for the Chestnut external GPU
+by default. For version 1.0 this saves about **766 MB** when all three files would otherwise download.
+It leaves previously cached files in place. Operating system updates are separate.
+
+The [release notes](RELEASES.md) describe the 1.0 changes. Ford vehicle integration and safety checks
+live in [EliPilot’s opendbc fork](https://github.com/eliant-code/opendbc/tree/elipilot).
+Its [GitHub checks](https://github.com/eliant-code/opendbc/actions/workflows/bluepilot.yml?query=branch%3Aelipilot)
+cover BluePilot steering, vehicle interfaces, safety test coverage and MISRA C analysis.
+Software tests alone cannot verify how a particular car will behave on the road.
+
+---
+
+<details>
+<summary>Upstream openpilot documentation, installers and test badges from comma.ai</summary>
 
 <div align="center" style="text-align: center;">
 
@@ -94,6 +146,8 @@ Want to get paid to work on openpilot? [comma is hiring](https://comma.ai/jobs#o
 * Internally, we have a hardware-in-the-loop [test suite](alfred.toml) that builds and tests openpilot on device.
 * panda has additional hardware-in-the-loop [tests](https://github.com/commaai/panda/tree/master/tests/hitl).
 * We run the latest openpilot in a testing closet containing 10 comma devices continuously replaying routes.
+
+</details>
 
 <details>
 <summary>MIT Licensed</summary>
