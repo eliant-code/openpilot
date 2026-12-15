@@ -232,6 +232,12 @@ def download_one(oid, size):
       return dst
 
 
+def default_excludes():
+  # EliPilot runs the standard comma four model. Leave Chestnut files as pointers.
+  configured = git("config", "--get", "lfs.fetchexclude", check=False).decode().strip()
+  return "openpilot/selfdrive/modeld/models/big_*_tinygrad.pkl," + configured
+
+
 def excluded(name, patterns):
   for pattern in filter(None, patterns.split(",")):
     pattern = pattern.strip().lstrip("/").rstrip("/")
@@ -280,7 +286,7 @@ def write_packets(source):
 
 
 def filter_process():
-  exclude = git("config", "--get", "lfs.fetchexclude", check=False).decode().strip()
+  exclude = default_excludes()
   list(read_packets(sys.stdin.buffer))
   write_packets((b"git-filter-server\n", b"version=2\n"))
   capabilities = {line.rstrip(b"\n") for line in read_packets(sys.stdin.buffer)}
@@ -387,7 +393,7 @@ def pull(exclude=None):
   install()
   found = pointers_for_index()
   if exclude is None:
-    exclude = git("config", "--get", "lfs.fetchexclude", check=False).decode().strip()
+    exclude = default_excludes()
   if exclude:
     found = {obj: kept for obj, paths in found.items() if (kept := [path for path in paths if not excluded(path, exclude)])}
   parallel(download_one, found)
