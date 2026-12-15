@@ -17,7 +17,7 @@ class DrivingLayoutMici(NavScroller):
     self._personality_toggle = BigMultiParamToggle("driving personality", "LongitudinalPersonality", ["aggressive", "standard", "relaxed"],
                                                    description="Standard is recommended.\n" +
                                                                "Aggressive follows closer, with firmer gas and braking.\n" +
-                                                               "Relaxed leaves more space.\n" +
+                                                               "Relaxed follows at the same distance as Standard, with gentler acceleration.\n" +
                                                                "Use the steering wheel distance button on supported cars.")
     self._initial_cruise_speed = InitialCruiseSpeedButton()
     self._initial_cruise_speed.set_visible(lambda: ui_state.CP is not None and ui_state.has_longitudinal_control and not ui_state.CP.pcmCruise)
@@ -48,13 +48,14 @@ class DrivingLayoutMici(NavScroller):
                                      ui_state.params.get("FordSteeringMode") in (0, None) and ui_state.params.get("FordLowSpeedFactor") not in (0, None))
     # FordFollowSpeedSigns: read at car start (selfdrive/car/bluepilot.py)
     self._ford_speed_signs = ford_speed_signs = BigParamControl("follow speed signs", "FordFollowSpeedSigns",
-                                       description="Self-drive cruise only. Your cruise set speed follows the speed signs, " +
+                                       description="Self-drive cruise only. Your maximum speed follows the speed signs, " +
                                                    "like Ford's intelligent cruise, with the tolerance set in your car's menu. " +
                                                    "Cruise buttons override until the next sign.\n" +
                                                    "Change with the car off; it applies at the next drive.")
     ford_speed_signs.set_visible(lambda: ui_state.CP is not None and ui_state.CP.brand == "ford")
     ford_speed_signs.set_enabled(lambda: ui_state.is_offroad())
-    always_on_dm_toggle = BigParamControl("always-on driver monitor", "AlwaysOnDM", description="Monitor the driver even when EliPilot is not engaged.")
+    always_on_dm_toggle = BigParamControl("always-on driver monitor", "AlwaysOnDM",
+                                          description="Monitor attention even when EliPilot is not engaged. Sleep alerts can still occur with this off.")
     enable_openpilot = BigParamControl("enable EliPilot", "OpenpilotEnabledToggle", toggle_callback=restart_needed_callback,
                                        description="Enable to use EliPilot driver assistance.\n" +
                                                    "Disable to use your car's stock driver assistance.")
@@ -66,8 +67,8 @@ class DrivingLayoutMici(NavScroller):
       ford_low_speed,
       ford_low_speed_below,
       ford_speed_signs,
-      ldw_toggle,
       always_on_dm_toggle,
+      ldw_toggle,
       enable_openpilot,
     ])
 

@@ -1,12 +1,20 @@
-Version 0.11.3 (2026-XX-XX)
+Version 1.0 (2026-12-15)
 ========================
+* EliPilot on Ford
+  * Ford cruise keeps the car in charge of speed and braking. Self-drive cruise uses Autospeed.
+  * With Follow speed signs on, a new sign can change your maximum speed using the saved Ford tolerance.
+  * Check the displayed maximum and be ready to brake. EliPilot can miss traffic lights and stop signs.
 * Autospeed
   * On supported cars, openpilot will intelligently decide what speed to drive based on the scene, including:
     * stopping at red lights, and going at green lights
     * slowing down for curves
     * adjusting speed based on surrounding traffic
-  * This behavior was previously available with openpilot's "Experimental mode", but is now out of beta and always enabled
-  * With openpilot deciding which speed to drive, the car's cruise speed is treated as a maximum speed openpilot will not exceed
+  * This behavior was previously available with openpilot's "Experimental mode", but is now enabled whenever openpilot controls speed
+  * Autospeed uses your set speed as a maximum and may drive more slowly
+* Driving personalities retuned to be more distinct
+* Always-on sleep detection
+* Improved comma four UI
+* Romanian translation thanks to adriantabirta!
 
 Version 0.11.2 (2026-10-14)
 =======================
