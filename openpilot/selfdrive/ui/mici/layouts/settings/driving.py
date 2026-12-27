@@ -41,17 +41,18 @@ class DrivingLayoutMici(NavScroller):
                                                description="The speed the low-speed steering applies below. It fades out over " +
                                                            "the next 10 km/h.\n" +
                                                            "Change with the car off; it applies at the next drive.")
+    def ford_angle() -> bool:
+      return ui_state.CP is not None and ui_state.CP.brand == "ford" and ui_state.params.get("FordSteeringMode") in (0, None)
+    ford_low_speed.set_visible(ford_angle)
+    ford_low_speed_below.set_visible(lambda: ford_angle() and ui_state.params.get("FordLowSpeedFactor") not in (0, None))
     for w in (ford_low_speed, ford_low_speed_below):
-      w.set_visible(lambda: ui_state.CP is not None and ui_state.CP.brand == "ford" and ui_state.params.get("FordSteeringMode") in (0, None))
       w.set_enabled(lambda: ui_state.is_offroad())
-    ford_low_speed_below.set_visible(lambda: ui_state.CP is not None and ui_state.CP.brand == "ford" and
-                                     ui_state.params.get("FordSteeringMode") in (0, None) and ui_state.params.get("FordLowSpeedFactor") not in (0, None))
     # FordFollowSpeedSigns: read at car start (selfdrive/car/bluepilot.py)
     self._ford_speed_signs = ford_speed_signs = BigParamControl("follow speed signs", "FordFollowSpeedSigns",
-                                       description="Self-drive cruise only. Your maximum speed follows the speed signs, " +
-                                                   "like Ford's intelligent cruise, with the tolerance set in your car's menu. " +
-                                                   "Cruise buttons override until the next sign.\n" +
-                                                   "Change with the car off; it applies at the next drive.")
+                                                                description="Self-drive cruise only. Your maximum speed follows the speed signs, " +
+                                                                            "like Ford's intelligent cruise, with the tolerance set in your car's menu. " +
+                                                                            "Cruise buttons override until the next sign.\n" +
+                                                                            "Change with the car off; it applies at the next drive.")
     ford_speed_signs.set_visible(lambda: ui_state.CP is not None and ui_state.CP.brand == "ford")
     ford_speed_signs.set_enabled(lambda: ui_state.is_offroad())
     always_on_dm_toggle = BigParamControl("always-on driver monitor", "AlwaysOnDM",

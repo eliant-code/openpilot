@@ -2,7 +2,8 @@
 
 Upstream openpilot has no settings UI or CarControl extension for the library, so:
 - settings come from bluepilot_settings.json at the repo root, read once at startup, except the steering
-  mode, which is the FordSteeringMode param (driving settings on the device);
+  mode and low-speed steering, which are params (driving settings on the device: FordSteeringMode,
+  FordLowSpeedFactor, FordLowSpeedBelow);
 - the startup safety bits are ORed into the Ford safetyParam before CarParams is written for pandad;
 - every frame, the model / vehicle-parameter inputs are copied into the Ford CarController's FrameInputs.
 """
@@ -22,7 +23,6 @@ STEERING_MODES = {
   1: ("0", "0"),  # curvature (BluePilot)
   2: ("1", "0"),  # curvature (comma stock): BluePilot lateral off, upstream Ford lateral and safety verbatim
 }
-
 
 # FordLowSpeedFactor / FordLowSpeedBelow param index -> BluePilot settings (angle steering only)
 LOW_SPEED_FACTORS = (1.0, 1.1, 1.2, 1.3, 1.4, 1.5)
@@ -44,14 +44,15 @@ def load_settings() -> dict[str, str]:
     cloudlog.exception("bluepilot: settings file unreadable, using library defaults")
     raw = {}
   settings = {k: _text(v) for k, v in raw.items() if not k.startswith("_")}
+  params = Params()
   try:
-    mode = int(Params().get("FordSteeringMode") or 0)
+    mode = int(params.get("FordSteeringMode") or 0)
   except Exception:
     mode = 0
   settings["disable_BP_lat_UI"], settings["FordPrefLateralControl"] = STEERING_MODES.get(mode, STEERING_MODES[0])
   try:
-    factor = LOW_SPEED_FACTORS[int(Params().get("FordLowSpeedFactor") or 0)]
-    below = LOW_SPEED_BELOW_KPH[int(Params().get("FordLowSpeedBelow") or 0)]
+    factor = LOW_SPEED_FACTORS[int(params.get("FordLowSpeedFactor") or 0)]
+    below = LOW_SPEED_BELOW_KPH[int(params.get("FordLowSpeedBelow") or 0)]
   except Exception:
     factor, below = 1.0, 30
   if factor != 1.0:
