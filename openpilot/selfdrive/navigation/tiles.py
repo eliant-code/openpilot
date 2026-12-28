@@ -1,4 +1,4 @@
-"""Byte ranges of the hosted PMTiles basemap, cached on disk."""
+"""Byte ranges of the PMTiles basemap: the one on the device, or comma's hosted one cached on disk."""
 import re
 import time
 from pathlib import Path
@@ -15,9 +15,36 @@ CACHE_LIMIT = 64 * 1024 * 1024
 MERGE_GAP = 256 * 1024  # tiles this close together in the archive are fetched in one range request
 
 
+def map_dir() -> Path:
+  return Path(Paths.comma_home() if PC else '/data') / 'navigation'
+
+
+class LocalTiles:
+  """EliPilot: a whole archive on the device (see map_update.py), so the map needs neither comma prime nor internet."""
+  def __init__(self, path: Path):
+    self.file = path.open('rb')
+    self.size = path.stat().st_size
+
+  def read(self, offset: int, length: int) -> bytes:
+    self.file.seek(offset)
+    return self.file.read(length)
+
+  def prefetch(self, ranges):
+    pass  # everything is already here
+
+  def close(self):
+    self.file.close()
+
+
+def open_tiles():
+  """EliPilot: the map on the device when there is one, else comma's hosted map."""
+  path = map_dir() / 'map.pmtiles'
+  return LocalTiles(path) if path.exists() else RemoteTiles()
+
+
 class RemoteTiles:
   def __init__(self):
-    self.cache = Path(Paths.comma_home() if PC else '/data') / 'navigation' / 'tiles'
+    self.cache = map_dir() / 'tiles'
     self.cache.mkdir(parents=True, exist_ok=True, mode=0o700)
     self.session = requests.Session()
     self.api = Api(Params().get('DongleId'))

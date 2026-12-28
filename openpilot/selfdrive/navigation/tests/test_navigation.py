@@ -17,6 +17,7 @@ import requests
 import openpilot.cereal.messaging as messaging
 from openpilot.common.prefix import OpenpilotPrefix
 from openpilot.selfdrive.navigation.mapsd import MapsD
+from openpilot.selfdrive.navigation.mapbox_token import token_error
 from openpilot.selfdrive.navigation.navd import REROUTE_COUNTER_MIN, ROUTE_RESEND_PERIOD, RouteEngine, set_banner
 from openpilot.selfdrive.navigation.pmtiles import PMTiles, decode_directory, tile_id
 from openpilot.selfdrive.navigation.renderer import MAJOR, MEDIUM, MINOR, SIZE, STREET, TRACK, MapRenderer, draw_segments, mercator, project, stroke_widths
@@ -354,6 +355,27 @@ class TestRouteEngine(unittest.TestCase):
     self.assertEqual(len(self.last_message('navRoute').navRoute.coordinates), 0)
     self.engine.send_instruction()
     self.assertFalse(self.last_message('navInstruction').valid)
+
+  def test_own_mapbox_token(self):
+    """EliPilot: with the owner's token, routes come from Mapbox instead of comma, and the token stays out of the logs."""
+    self.values['MapboxToken'] = 'pk.own.token'
+    self.engine = route_engine(self.sm, self.pm, self.values)
+    self.engine.last_position = (0, 0)
+    self.assertIsNone(self.engine.api)
+    get = self.load_route()
+    self.assertEqual(get.call_args.args[0], 'https://api.mapbox.com/directions/v5/mapbox/driving-traffic/0,0;0.002,0')
+    self.assertEqual(get.call_args.kwargs['params']['access_token'], 'pk.own.token')
+    with patch('requests.get', side_effect=requests.ConnectionError('/directions?access_token=pk.own.token')), \
+         patch('openpilot.selfdrive.navigation.navd.cloudlog') as log:
+      self.engine.calculate_route((0.002, 0))
+    self.assertNotIn('pk.own', str(log.mock_calls))
+    self.assertIn('ConnectionError', str(log.mock_calls))
+    self.assertIsNone(self.engine.route)
+
+  def test_mapbox_token_check(self):
+    self.assertIsNone(token_error('pk.eyJ1Ijoi_x-1.AbC-9_z'))
+    for token in ('', 'sk.eyJ1.abc', 'pk.', 'pk.abc', 'pk.a b.c', 'https://mapbox.com', 'pk.a.b&x=1'):
+      self.assertIsNotNone(token_error(token))
 
   def test_gps_source(self):
     fixes = {'gpsLocation': SimpleNamespace(hasFix=True, latitude=1, longitude=1, bearingDeg=180),

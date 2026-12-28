@@ -50,7 +50,8 @@ class RouteEngine:
     self.recompute_hold = 0
     self.reroute_counter = 0
 
-    self.mapbox_token = os.environ.get("MAPBOX_TOKEN")
+    # EliPilot: the owner's own token gets routes straight from Mapbox, without comma prime
+    self.mapbox_token = os.environ.get("MAPBOX_TOKEN") or self.params.get("MapboxToken") or None
     self.api = Api(self.params.get("DongleId")) if self.mapbox_token is None else None
     self.mapbox_host = "https://api.mapbox.com" if self.mapbox_token is not None else API_HOST.rstrip('/') + '/v1/nav'
 
@@ -134,8 +135,9 @@ class RouteEngine:
         cloudlog.warning("Got empty route response")
         self.clear_route()
 
-    except requests.exceptions.RequestException:
-      cloudlog.exception("failed to get route")
+    except requests.exceptions.RequestException as e:
+      # EliPilot: only the kind of error. Its text holds the URL, with the access token in it
+      cloudlog.error(f"failed to get route: {type(e).__name__}")
       self.clear_route()
 
   def send_instruction(self):
