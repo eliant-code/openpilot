@@ -2,8 +2,10 @@ import numpy as np
 from openpilot.cereal import log
 from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.common.realtime import DT_MDL
+from openpilot.selfdrive.controls.lib.desire_helper import LANE_CHANGE_SPEED_MIN
 
 PLAN_GATE = [-0.5, 1.0]  # m/s the plan runs ahead of holding the current speed: no boost at 0.5 behind, full boost at 1 ahead
+TURN_CURVATURE = 0.015  # 1/m, tighter than a 67 m radius
 
 
 def get_accel_boost(personality=log.LongitudinalPersonality.standard):
@@ -19,13 +21,20 @@ def get_accel_boost(personality=log.LongitudinalPersonality.standard):
 
 
 class AccelBoost:
-  def __init__(self, dt=DT_MDL):
+  def __init__(self, dt=DT_MDL, low_speed_turns=False):
+    self.low_speed_turns = low_speed_turns  # EliPilot: LowSpeedTurns
     self.plan_ahead_filter = FirstOrderFilter(0.0, 0.3, dt, initialized=False)  # smooths 1-3 frame blips in the plan
     self.bias_filter = FirstOrderFilter(0.0, 1.0, dt)  # the bias drops at once when the plan slows and comes back over ~1 s
 
   def reset(self):
     self.plan_ahead_filter.initialized = False
     self.bias_filter.x = 0.0
+
+  def turning(self, sm) -> bool:
+    """EliPilot: no boost for a turn at low speed, from the blinker until the wheel is nearly straight again."""
+    CS = sm['carState']
+    return self.low_speed_turns and CS.vEgo < LANE_CHANGE_SPEED_MIN and \
+           (CS.leftBlinker != CS.rightBlinker or abs(sm['modelV2'].action.desiredCurvature) > TURN_CURVATURE)
 
   def update(self, sm, output_a_target_e2e, curve_offset):
     bias, gain = get_accel_boost(sm['selfdriveState'].personality)
@@ -34,6 +43,8 @@ class AccelBoost:
     plan_ahead = pos.x[-1] / pos.t[-1] - max(sm['carState'].vEgo, 1.0) if len(pos.x) else PLAN_GATE[0]
     self.plan_ahead_filter.update(plan_ahead)
     gate = np.interp(self.plan_ahead_filter.x, PLAN_GATE, [0.0, 1.0]) if curve_offset == 0.0 else 0.0  # clear road ahead, none while slowing for a curve
+    if self.turning(sm):
+      gate = 0.0
     self.bias_filter.x = min(self.bias_filter.x, bias * gate)  # drop at once when a slowdown shows up in the plan
     self.bias_filter.update(bias * gate)  # come back slowly once it clears
 

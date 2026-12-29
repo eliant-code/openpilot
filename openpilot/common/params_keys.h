@@ -92,6 +92,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"FordLowSpeedFactor", {PERSISTENT, INT, "0"}},  // angle steering low-speed factor: index into bluepilot.py LOW_SPEED_FACTORS
     {"FordLowSpeedBelow", {PERSISTENT, INT, "2"}},  // ... applies below: index into bluepilot.py LOW_SPEED_BELOW_KPH
     {"FordSpeedSignTolerance", {PERSISTENT, INT}},  // km/h over the sign, learned from the Ford camera (set in the car's menu)
+    {"LowSpeedTurns", {PERSISTENT, BOOL, "0"}},  // EliPilot: below 32 km/h the blinker asks the model to turn (controls/lib/desire_helper.py)
     {"MaxTimeOffroad", {PERSISTENT, INT, "1"}},  // stay on after ignition off: 0 default (30 h), 1 15 min, 2 30 min, 3 60 min
     {"NavigationEnabled", {PERSISTENT, BOOL, "0"}},
     {"NavPairingCode", {PERSISTENT | DONT_LOG, STRING}},  // EliPilot: the phone sends it with a destination (navigation/destinationd.py)

@@ -55,6 +55,14 @@ class DrivingLayoutMici(NavScroller):
                                                                             "Change with the car off; it applies at the next drive.")
     ford_speed_signs.set_visible(lambda: ui_state.CP is not None and ui_state.CP.brand == "ford")
     ford_speed_signs.set_enabled(lambda: ui_state.is_offroad())
+    # LowSpeedTurns: read when the driving model starts (controls/lib/desire_helper.py)
+    low_speed_turns = BigParamControl("low-speed turns", "LowSpeedTurns",
+                                      description="Below 20 mph (32 km/h), your turn signal asks EliPilot to turn into a side street " +
+                                                  "or at an intersection.\n" +
+                                                  "After a stop with the signal on, it waits for you to press the accelerator.\n" +
+                                                  "It does not give way for you. Keep your hands on the wheel and be ready to brake.\n" +
+                                                  "Change with the car off; it applies at the next drive.")
+    low_speed_turns.set_enabled(lambda: ui_state.is_offroad())
     always_on_dm_toggle = BigParamControl("always-on driver monitor", "AlwaysOnDM",
                                           description="Monitor attention even when EliPilot is not engaged. Sleep alerts can still occur with this off.")
     enable_openpilot = BigParamControl("enable EliPilot", "OpenpilotEnabledToggle", toggle_callback=restart_needed_callback,
@@ -68,6 +76,7 @@ class DrivingLayoutMici(NavScroller):
       ford_low_speed,
       ford_low_speed_below,
       ford_speed_signs,
+      low_speed_turns,
       always_on_dm_toggle,
       ldw_toggle,
       enable_openpilot,
@@ -76,6 +85,7 @@ class DrivingLayoutMici(NavScroller):
     # Toggle lists
     self._refresh_toggles = (
       ("IsLdwEnabled", ldw_toggle),
+      ("LowSpeedTurns", low_speed_turns),
       ("AlwaysOnDM", always_on_dm_toggle),
       ("OpenpilotEnabledToggle", enable_openpilot),
     )
