@@ -1,12 +1,15 @@
-"""EliPilot: the map on the device (tiles.LocalTiles), its updater and its builder (tools/roadmap)."""
+"""EliPilot: the map on the device (tiles.LocalTiles), the updater of its files and the map builder (tools/roadmap)."""
+import functools
 import gzip
 import hashlib
 import importlib.util
+import io
 import json
 import re
 import tempfile
 import threading
 import unittest
+import zipfile
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -29,15 +32,18 @@ class ReleaseServer(ThreadingHTTPServer):
 class ReleaseHandler(BaseHTTPRequestHandler):
   def do_GET(self):
     assert isinstance(self.server, ReleaseServer)
-    data = self.server.files[self.path.lstrip('/')]
-    if self.path.endswith('.pmtiles'):
+    data = self.server.files.get(self.path.lstrip('/'))
+    if data is None:
+      self.send_error(404)
+      return
+    if not self.path.endswith('.json'):
       self.server.ranges.append(self.headers.get('Range'))
     match = re.fullmatch(r'bytes=(\d+)-', self.headers.get('Range', ''))
     self.send_response(206 if match else 200)
     data = data[int(match[1]):] if match else data
     self.send_header('Content-Length', str(len(data)))
     self.end_headers()
-    if self.path.endswith('.pmtiles') and self.server.cut is not None:
+    if not self.path.endswith('.json') and self.server.cut is not None:
       data = data[:self.server.cut]  # the connection drops
     self.wfile.write(data)
 
@@ -57,6 +63,7 @@ class TestMapUpdate(unittest.TestCase):
     self.addCleanup(self.server.shutdown)
     self.url = f'http://127.0.0.1:{self.server.server_port}/'
     self.enterContext(patch.object(map_update, 'FREE_SPACE_MARGIN', 0))
+    self.update = functools.partial(map_update.update_data, self.directory, 'map.pmtiles', map_update.check_map, self.url)
     self.archive = self.publish(make_archive(leaf=True))
 
   def publish(self, archive, sha256=None):
@@ -68,12 +75,12 @@ class TestMapUpdate(unittest.TestCase):
     return (self.directory / 'map.pmtiles').read_bytes()
 
   def test_install_and_replace(self):
-    self.assertTrue(map_update.update(self.directory, self.url))
+    self.assertTrue(self.update())
     self.assertEqual(self.map(), self.archive)
-    self.assertFalse(map_update.update(self.directory, self.url))  # already up to date
+    self.assertFalse(self.update())  # already up to date
     self.assertEqual(self.server.ranges, [None])
     new = self.publish(make_archive(payload=road_tile('bridge')))
-    self.assertTrue(map_update.update(self.directory, self.url))
+    self.assertTrue(self.update())
     self.assertEqual(self.map(), new)
     self.assertEqual(sorted(p.name for p in self.directory.iterdir()), ['map.json', 'map.pmtiles'])
 
@@ -81,29 +88,49 @@ class TestMapUpdate(unittest.TestCase):
     self.enterContext(patch.object(map_update, 'CHUNK', 10))
     self.server.cut = 100
     with self.assertRaises((OSError, requests.RequestException)):
-      map_update.update(self.directory, self.url)
+      self.update()
     self.assertFalse((self.directory / 'map.pmtiles').exists())
     self.server.cut = None
-    self.assertTrue(map_update.update(self.directory, self.url))
+    self.assertTrue(self.update())
     self.assertEqual(self.server.ranges, [None, 'bytes=100-'])
     self.assertEqual(self.map(), self.archive)
 
   def test_bad_map_keeps_the_old_one(self):
-    map_update.update(self.directory, self.url)
+    self.update()
     for archive, sha256 in ((self.archive[:-1] + b'x', '0' * 64), (b'not a map' * 50, None)):
       self.publish(archive, sha256)
       with self.assertRaises(ValueError):
-        map_update.update(self.directory, self.url)
+        self.update()
       self.assertEqual(self.map(), self.archive)
       self.assertFalse(list(self.directory.glob('*.part')))
 
   def test_no_space(self):
     with patch.object(map_update, 'FREE_SPACE_MARGIN', 1 << 60), self.assertRaisesRegex(OSError, 'free space'):
-      map_update.update(self.directory, self.url)
+      self.update()
     self.assertEqual(self.server.ranges, [])
 
+  def test_planner(self):
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, 'w') as archive:
+      for name in ('valhalla/__init__.py', 'valhalla/bin/tool', 'pyvalhalla.libs/a.so'):
+        archive.writestr(name, name)
+    package = data.getvalue()
+    info = {'size': len(package), 'sha256': hashlib.sha256(package).hexdigest()}
+    self.server.files['planner.whl'] = package
+    self.assertTrue(map_update.update_planner(self.directory, self.url + 'planner.whl', info))
+    self.assertFalse(map_update.update_planner(self.directory, self.url + 'planner.whl', info))
+    files = sorted(str(p.relative_to(self.directory)) for p in self.directory.rglob('*') if p.is_file())
+    self.assertEqual(files, ['planner.json', 'planner/pyvalhalla.libs/a.so', 'planner/valhalla/__init__.py'])
+
+  def test_one_failure_does_not_hold_up_the_rest(self):
+    steps = []
+    with patch.object(map_update, 'update_data', side_effect=lambda directory, file, check: steps.append(file) or (_ for _ in ()).throw(OSError())), \
+         patch.object(map_update, 'update_planner', side_effect=lambda directory: steps.append('planner')):
+      self.assertFalse(map_update.update_all(self.directory))
+    self.assertEqual(steps, ['map.pmtiles', 'planner', 'routes.tar'])
+
   def test_local_map_is_used_without_comma(self):
-    map_update.update(self.directory, self.url)
+    self.update()
     with patch('openpilot.selfdrive.navigation.tiles.map_dir', return_value=self.directory), \
          patch('openpilot.selfdrive.navigation.tiles.Api') as api, closing(PMTiles(open_tiles())) as archive:
       self.assertIsInstance(archive.source, LocalTiles)

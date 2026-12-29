@@ -8,12 +8,9 @@ tile means an unknown area, not an empty one. The road data itself is copied unc
 Map data © OpenStreetMap contributors, ODbL, from the Protomaps basemap.
 """
 import gzip
-import hashlib
-import json
 import mmap
 import sys
 from collections import Counter
-from datetime import UTC, datetime
 from pathlib import Path
 
 from pmtiles.reader import MmapSource, Reader, all_tiles
@@ -22,6 +19,7 @@ from pmtiles.writer import Writer
 
 from openpilot.selfdrive.navigation.renderer import ZOOM
 from openpilot.selfdrive.navigation.vector_tile import decode_roads, fields
+from openpilot.tools.roadmap.manifest import describe
 
 # The renderer picks road widths from these; a schema change that lost them would silently draw every road the same.
 REQUIRED_DETAILS = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'service'}
@@ -81,12 +79,7 @@ def main():
   print(dict(details.most_common()))
   if missing := REQUIRED_DETAILS - details.keys():
     raise SystemExit(f'No {sorted(missing)} roads found: the map format may have changed')
-  with output.open('rb') as f:
-    sha256 = hashlib.file_digest(f, 'sha256').hexdigest()
-  info = {'size': output.stat().st_size, 'sha256': sha256, 'built': datetime.now(UTC).strftime('%Y-%m-%d'),
-          'attribution': '© OpenStreetMap contributors (ODbL), via Protomaps'}
-  (directory / 'map.json').write_text(json.dumps(info))
-  print(info)
+  describe(output, '© OpenStreetMap contributors (ODbL), via Protomaps')
 
 
 if __name__ == '__main__':

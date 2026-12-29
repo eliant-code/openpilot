@@ -4,7 +4,7 @@ from openpilot.system.ui.widgets.scroller import NavScroller
 from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigToggle, BigParamControl, BigCircleParamControl, GreyBigButton, BigMultiToggle
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigDialog, BigInputDialog, BigConfirmationCircleButton
 from openpilot.system.ui.lib.application import gui_app
-from openpilot.selfdrive.navigation.mapbox_token import token_error
+from openpilot.selfdrive.navigation.destinationd import address, pairing_code
 from openpilot.selfdrive.ui.layouts.settings.common import restart_needed_callback
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.widgets.ssh_key import SshKeyFetcher
@@ -89,23 +89,10 @@ class DeveloperLayoutMici(NavScroller):
                                    description="Grant SSH access to all public keys in your GitHub settings. Only enter your own username.")
     self._ssh_keys_btn.set_click_callback(ssh_keys_callback)
 
-    # EliPilot: never shows the token, only whether there is one
-    def mapbox_token_callback(token: str):
-      token = token.strip()
-      if not token:
-        ui_state.params.remove("MapboxToken")
-      elif error := token_error(token):
-        gui_app.push_widget(BigDialog("", error))
-        return
-      else:
-        ui_state.params.put("MapboxToken", token)
-      self._mapbox_token_btn.set_value("set" if token else "not set")
-
-    self._mapbox_token_btn = BigButton("mapbox token", "set" if ui_state.params.get("MapboxToken") else "not set",
-                                       description="Your own public Mapbox token, starting with pk., for routes without comma prime. " +
-                                                   "Applies at the next drive. Leave empty to remove it.")
-    self._mapbox_token_btn.set_click_callback(lambda: gui_app.push_widget(
-      BigInputDialog("enter Mapbox token...", "", minimum_length=0, confirm_callback=mapbox_token_callback)))
+    # EliPilot: what the iPhone shortcut needs
+    self._destination_btn = BigButton("send destinations", "from your phone",
+                                      description="Shows the address and code for the iPhone shortcut that sends a destination over Wi-Fi.")
+    self._destination_btn.set_click_callback(lambda: gui_app.push_widget(BigDialog(address(), f"code: {pairing_code(ui_state.params)}")))
 
     # adb, ssh, ssh keys, debug mode, joystick debug mode, longitudinal maneuver mode, ip address
     # ******** Main Scroller ********
@@ -124,7 +111,7 @@ class DeveloperLayoutMici(NavScroller):
     self._alpha_long_toggle = CruiseModeToggle(self._on_alpha_long_enabled)
     self._alpha_long_toggle.set_checked(ui_state.params.get_bool("AlphaLongitudinalEnabled"))
     self._navigation_toggle = BigParamControl("navigation (alpha)", "NavigationEnabled",
-                                              description="Turn-by-turn navigation with a route map. Set a destination from comma connect.")
+                                              description="Turn-by-turn directions with a route map. Display only. Maps download over Wi-Fi with the car off.")
     self._debug_mode_toggle = BigParamControl("ui debug mode", "ShowDebugInfo",
                                               toggle_callback=lambda checked: (gui_app.set_show_touches(checked), gui_app.set_show_fps(checked)),
                                               description="Show touch locations and the UI frame rate.")
@@ -139,7 +126,7 @@ class DeveloperLayoutMici(NavScroller):
       self._alpha_long_toggle,
       self._debug_mode_toggle,
       self._navigation_toggle,
-      self._mapbox_token_btn,
+      self._destination_btn,
     ])
 
     # Toggle lists

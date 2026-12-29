@@ -1,5 +1,5 @@
-# EliPilot: builds the OpenStreetMap road map that the device downloads (selfdrive/navigation/map_update.py)
-# and publishes it as the release "roadmap" of this fork. Run it again by changing something in tools/roadmap.
+# EliPilot: builds the OpenStreetMap map and road network that the device downloads (selfdrive/navigation/map_update.py)
+# and publishes them as the release "roadmap" of this fork. Run it again by changing something in tools/roadmap.
 name: roadmap
 on:
   push:
@@ -13,13 +13,28 @@ permissions:
 concurrency:
   group: roadmap
 
+env:
+  GH_TOKEN: ${{ github.token }}
+
 jobs:
-  build:
+  release:
     if: github.repository == 'eliant-code/openpilot'
     runs-on: ubuntu-24.04
+    steps:
+    - name: Make the release
+      env:
+        GH_REPO: ${{ github.repository }}
+        NOTES: |
+          Road map and road network of Australia for EliPilot navigation.
+
+          Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License (ODbL).
+          map.pmtiles is the roads of the [Protomaps](https://protomaps.com) basemap; routes.tar is built with [Valhalla](https://github.com/valhalla/valhalla) from [Geofabrik](https://download.geofabrik.de)'s extract.
+      run: gh release view roadmap > /dev/null || gh release create roadmap --target "$GITHUB_SHA" --prerelease --title "Road map (OpenStreetMap)" --notes "$NOTES"
+
+  map:
+    needs: release
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
-    env:
-      BBOX: 112.9,-43.8,153.7,-10.6  # Australia
     steps:
     - uses: actions/checkout@v7
     - uses: actions/setup-python@v6
@@ -29,7 +44,7 @@ jobs:
       run: |
         pip install pmtiles==3.7.0 numpy
         GOBIN="$RUNNER_TEMP/bin" go install github.com/protomaps/go-pmtiles@v1.9.2
-    - name: Extract the area from the newest Protomaps build
+    - name: Extract Australia from the newest Protomaps build
       run: |
         for days in 0 1 2 3 4 5 6; do
           url="https://build.protomaps.com/$(date -u -d "$days days ago" +%Y%m%d).pmtiles"
@@ -38,17 +53,36 @@ jobs:
         done
         test -n "$url"
         echo "$url"
-        "$RUNNER_TEMP/bin/go-pmtiles" extract "$url" "$RUNNER_TEMP/extract.pmtiles" --bbox="$BBOX" --minzoom=15 --maxzoom=15
+        "$RUNNER_TEMP/bin/go-pmtiles" extract "$url" "$RUNNER_TEMP/extract.pmtiles" --region=openpilot/tools/roadmap/australia.geojson --maxzoom=15
         ls -l "$RUNNER_TEMP/extract.pmtiles"
     - name: Keep only the roads
+      run: PYTHONPATH=. python openpilot/tools/roadmap/roads_only.py "$RUNNER_TEMP/extract.pmtiles" "$RUNNER_TEMP/out"
+    - name: Publish  # the description last: it tells devices there is a new file
       run: |
-        PYTHONPATH=. python openpilot/tools/roadmap/roads_only.py "$RUNNER_TEMP/extract.pmtiles" "$RUNNER_TEMP/map"
-        test "$(stat -c %s "$RUNNER_TEMP/map/map.pmtiles")" -lt 2147483648  # GitHub's limit for one release file
+        gh release upload roadmap "$RUNNER_TEMP/out/map.pmtiles" --clobber
+        gh release upload roadmap "$RUNNER_TEMP/out/map.json" --clobber
+
+  routes:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.12'
+    - name: Get tools
+      run: pip install pyvalhalla==3.9.3 shapely  # the version that map_update.py puts on the device
+    - name: Get the roads of Australia
+      run: |
+        cd "$RUNNER_TEMP"
+        curl -sfLO https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf
+        ls -l australia-latest.osm.pbf
+    - name: Build the road network
+      run: |
+        PYTHONPATH=. python openpilot/tools/roadmap/build_routes.py "$RUNNER_TEMP/australia-latest.osm.pbf" "$RUNNER_TEMP/work" "$RUNNER_TEMP/out" --check > "$RUNNER_TEMP/build.log" 2>&1 || (tail -60 "$RUNNER_TEMP/build.log"; exit 1)
+        tail -12 "$RUNNER_TEMP/build.log"
     - name: Publish
-      env:
-        GH_TOKEN: ${{ github.token }}
       run: |
-        notes='Road map for EliPilot navigation. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License (ODbL). Cut down from the [Protomaps](https://protomaps.com) basemap to its roads.'
-        gh release view roadmap > /dev/null || gh release create roadmap --target "$GITHUB_SHA" --prerelease --title "Road map (OpenStreetMap)" --notes "$notes"
-        gh release upload roadmap "$RUNNER_TEMP/map/map.pmtiles" --clobber
-        gh release upload roadmap "$RUNNER_TEMP/map/map.json" --clobber  # last: it tells devices there is a new map
+        gh release upload roadmap "$RUNNER_TEMP/out/routes.tar" --clobber
+        gh release upload roadmap "$RUNNER_TEMP/out/routes.json" --clobber

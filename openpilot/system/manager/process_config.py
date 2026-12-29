@@ -58,6 +58,9 @@ def only_onroad(started: bool, params: Params, CP: car.CarParams) -> bool:
 def navigation(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started and params.get_bool("NavigationEnabled")
 
+def navigation_enabled(started: bool, params: Params, CP: car.CarParams) -> bool:
+  return params.get_bool("NavigationEnabled")
+
 def navigation_offroad(started: bool, params: Params, CP: car.CarParams) -> bool:
   return not started and params.get_bool("NavigationEnabled")
 
@@ -92,6 +95,7 @@ procs = [
   PythonProcess("navd", "openpilot.selfdrive.navigation.navd", navigation),
   PythonProcess("mapsd", "openpilot.selfdrive.navigation.mapsd", navigation),
   PythonProcess("map_update", "openpilot.selfdrive.navigation.map_update", navigation_offroad, enabled=not PC),  # EliPilot
+  PythonProcess("destinationd", "openpilot.selfdrive.navigation.destinationd", navigation_enabled, enabled=not PC),  # EliPilot
   PythonProcess("dmonitoringmodeld", "openpilot.selfdrive.modeld.dmonitoringmodeld", driverview, enabled=(WEBCAM or not PC)),
 
   PythonProcess("sensord", "openpilot.system.sensord.sensord", only_onroad, enabled=not PC),

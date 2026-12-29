@@ -10,6 +10,7 @@ from openpilot.common.params import Params
 from openpilot.common.realtime import Ratekeeper
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.navigation.helpers import latest_gps_source
+from openpilot.selfdrive.navigation.local_routes import open_local_routes
 from openpilot.selfdrive.navigation.route import along_path, local_meters
 
 REROUTE_DISTANCE = 25
@@ -50,8 +51,8 @@ class RouteEngine:
     self.recompute_hold = 0
     self.reroute_counter = 0
 
-    # EliPilot: the owner's own token gets routes straight from Mapbox, without comma prime
-    self.mapbox_token = os.environ.get("MAPBOX_TOKEN") or self.params.get("MapboxToken") or None
+    self.local_routes = open_local_routes()  # EliPilot: plans on the device when it can, without comma prime or internet
+    self.mapbox_token = os.environ.get("MAPBOX_TOKEN")
     self.api = Api(self.params.get("DongleId")) if self.mapbox_token is None else None
     self.mapbox_host = "https://api.mapbox.com" if self.mapbox_token is not None else API_HOST.rstrip('/') + '/v1/nav'
 
@@ -98,6 +99,14 @@ class RouteEngine:
     cloudlog.warning(f"Calculating route {self.last_position} -> {destination}")
     self.nav_destination = destination
 
+    if self.local_routes is not None:
+      try:
+        self.set_route(self.local_routes.plan(self.last_position, self.last_bearing, destination))
+      except Exception:
+        cloudlog.exception("failed to plan route")
+        self.clear_route()
+      return
+
     lang = self.params.get('LanguageSetting')
     if lang is not None:
       lang = lang.replace('main_', '')
@@ -128,17 +137,19 @@ class RouteEngine:
 
       r = resp.json()
       if len(r['routes']):
-        self.route = r['routes'][0]['legs'][0]['steps']
-        self.route_geometry = [np.array(step['geometry']['coordinates'], dtype=np.float64).reshape((-1, 2)) for step in self.route]
-        self.step_idx = 0
+        self.set_route(r['routes'][0]['legs'][0]['steps'])
       else:
         cloudlog.warning("Got empty route response")
         self.clear_route()
 
-    except requests.exceptions.RequestException as e:
-      # EliPilot: only the kind of error. Its text holds the URL, with the access token in it
-      cloudlog.error(f"failed to get route: {type(e).__name__}")
+    except requests.exceptions.RequestException:
+      cloudlog.exception("failed to get route")
       self.clear_route()
+
+  def set_route(self, steps):
+    self.route = steps
+    self.route_geometry = [np.array(step['geometry']['coordinates'], dtype=np.float64).reshape((-1, 2)) for step in steps]
+    self.step_idx = 0
 
   def send_instruction(self):
     msg = messaging.new_message('navInstruction', valid=True)
