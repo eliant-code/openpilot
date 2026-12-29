@@ -4,6 +4,7 @@ import gzip
 import hashlib
 import importlib.util
 import io
+import ipaddress
 import json
 import re
 import tempfile
@@ -103,6 +104,16 @@ class TestMapUpdate(unittest.TestCase):
         self.update()
       self.assertEqual(self.map(), self.archive)
       self.assertFalse(list(self.directory.glob('*.part')))
+
+  def test_no_mobile_data(self):
+    wifi, none, cell = (getattr(map_update.NetworkType, name) for name in ('wifi', 'none', 'cell4G'))
+    for network, metered, address, expected in ((wifi, False, '192.168.1.20', True), (wifi, True, '192.168.1.20', False),
+                                                (wifi, False, '172.20.10.3', False), (none, False, None, False), (cell, True, '10.0.0.2', False)):
+      with self.subTest(network=network, address=address), patch.object(map_update, 'HARDWARE') as hardware, \
+           patch.object(map_update, 'local_address', return_value=address and ipaddress.IPv4Address(address)):
+        hardware.get_network_type.return_value = network
+        hardware.get_network_metered.return_value = metered
+        self.assertEqual(map_update.unmetered(), expected)
 
   def test_no_space(self):
     with patch.object(map_update, 'FREE_SPACE_MARGIN', 1 << 60), self.assertRaisesRegex(OSError, 'free space'):
