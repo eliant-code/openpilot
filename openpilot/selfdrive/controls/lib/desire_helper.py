@@ -21,18 +21,19 @@ TURN_CONFIRM_TIME = 1.  # the time a stop may take to show in the plan
 STOP_PLAN_SPEED = 4.  # m/s
 
 
-def waits_for_driver(carstate, low_speed_turns: bool) -> bool:
-  """EliPilot: with the option on, a car that stopped with its blinker on starts with the driver's accelerator only."""
+def waits_for_driver(carstate, waiting: bool) -> bool:
+  """EliPilot: a car that stopped with its blinker on starts with the driver's accelerator only, also if the blinker goes off."""
   stopped = carstate.standstill or carstate.vEgo < TURN_SPEED_MIN / 2
-  return low_speed_turns and stopped and carstate.leftBlinker != carstate.rightBlinker and not carstate.gasPressed
+  return stopped and not carstate.gasPressed and (waiting or carstate.leftBlinker != carstate.rightBlinker)
 
 
 def plans_to_stop(plan_t, plan_v) -> bool:
   """EliPilot: the model's plan slows down as for a stop. Early on that is to 7-13 km/h, in a turn not below 16 km/h."""
   if not len(plan_v):
-    return False
+    return True
   slowest = min(v for t, v in zip(plan_t, plan_v, strict=True) if t >= 2.)
   return slowest < TURN_SPEED_MIN or slowest < min(STOP_PLAN_SPEED, 0.6 * plan_v[0])
+
 
 class DesireHelper:
   def __init__(self, low_speed_turns: bool = False):
@@ -40,6 +41,8 @@ class DesireHelper:
     self.last_turn = log.Desire.none
     self.last_turn_timer = 0.0
     self.turn_confirm_timer = 0.0
+    self.blinker_turn = log.Desire.none
+    self.turn_started = False
     self.lane_change_state = LaneChangeState.off
     self.lane_change_direction = LaneChangeDirection.none
     self.lane_change_timer = 0.0
@@ -112,16 +115,29 @@ class DesireHelper:
       elif self.lane_change_direction == LaneChangeDirection.right:
         self.desire = log.Desire.laneChangeRight
 
-    # EliPilot
+    self.update_turn(carstate, lateral_active and one_blinker and below_lane_change_speed, stopping)
+
+  def update_turn(self, carstate, allowed, stopping):
+    """EliPilot: one turn for each time the blinker goes on, or for each time the driver starts off with it on."""
     self.last_turn_timer += DT_MDL
-    starts_off = carstate.gasPressed and v_ego < STOP_PLAN_SPEED  # the driver decided to go, whatever the model thinks
-    if self.low_speed_turns and lateral_active and one_blinker and below_lane_change_speed and \
-       (starts_off or (v_ego > TURN_SPEED_MIN and not stopping)):
+    turn = log.Desire.none
+    if carstate.leftBlinker != carstate.rightBlinker:
       turn = log.Desire.turnLeft if carstate.leftBlinker else log.Desire.turnRight
-      self.turn_confirm_timer += DT_MDL
-      repeat = self.last_turn_timer > TURN_REPEAT_TIME and abs(carstate.steeringAngleDeg) < TURN_STARTED_ANGLE
-      if (starts_off or self.turn_confirm_timer > TURN_CONFIRM_TIME) and self.desire == log.Desire.none and (turn != self.last_turn or repeat):
-        self.desire = self.last_turn = turn
-        self.last_turn_timer = 0.0
-    else:
+    if turn != self.blinker_turn:
+      self.blinker_turn = turn
+      self.turn_started = False
       self.turn_confirm_timer = 0.0
+    # The blinker can still be on when the wheel comes back at the end of the turn: that is not the next turn
+    angle = carstate.steeringAngleDeg  # positive is left
+    self.turn_started |= angle > TURN_STARTED_ANGLE if turn == log.Desire.turnLeft else angle < -TURN_STARTED_ANGLE
+
+    starts_off = carstate.gasPressed and carstate.vEgo < STOP_PLAN_SPEED  # the driver decided to go, whatever the model thinks
+    if not self.low_speed_turns or not allowed or not (starts_off or (carstate.vEgo > TURN_SPEED_MIN and not stopping)):
+      self.turn_confirm_timer = 0.0
+      return
+    self.turn_confirm_timer += DT_MDL
+    approaching = self.turn_confirm_timer > TURN_CONFIRM_TIME and not self.turn_started and abs(angle) < TURN_STARTED_ANGLE
+    repeat = turn != self.last_turn or self.last_turn_timer > TURN_REPEAT_TIME
+    if (starts_off or approaching) and repeat and self.desire == log.Desire.none:
+      self.desire = self.last_turn = turn
+      self.last_turn_timer = 0.0

@@ -40,6 +40,7 @@ class LongitudinalPlanner:
     self.fcw = False
     self.dt = dt
     self.low_speed_turns = Params().get_bool("LowSpeedTurns")  # EliPilot
+    self.waiting_for_driver = False
     self.accel_boost = AccelBoost(low_speed_turns=self.low_speed_turns)
     self.curve_speed = CurveSpeed(dt)
 
@@ -122,7 +123,8 @@ class LongitudinalPlanner:
 
     output_a_target, self.mpc.source, _ = min(candidates, key=lambda c: c[0])
     self.output_should_stop = any(should_stop for _, _, should_stop in candidates)
-    if waits_for_driver(sm['carState'], self.low_speed_turns):
+    self.waiting_for_driver = self.low_speed_turns and not reset_state and waits_for_driver(sm['carState'], self.waiting_for_driver)
+    if self.waiting_for_driver:
       self.output_should_stop = True
       output_a_target = min(output_a_target, 0.0)
     self.output_a_target = np.clip(output_a_target, ACCEL_MIN, ACCEL_MAX)

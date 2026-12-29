@@ -85,21 +85,42 @@ class TestLowSpeedTurns(unittest.TestCase):
     self.assertFalse(plans_to_stop(t, [max(10 - 2 * x, 4.5) for x in t]))  # slows for the turn
     self.assertFalse(plans_to_stop(t, [2.] * 33))  # creeps along
     self.assertFalse(plans_to_stop(t, [min(x, 5) for x in t]))  # starts off
-    self.assertFalse(plans_to_stop([], []))
+    self.assertTrue(plans_to_stop([], []))
 
   def test_waits_for_the_driver_after_a_stop(self):
-    self.assertTrue(waits_for_driver(car(v=0, left=True), True))
-    self.assertTrue(waits_for_driver(car(v=.3, right=True), True))
+    self.assertTrue(waits_for_driver(car(v=0, left=True), False))
+    self.assertTrue(waits_for_driver(car(v=.3, right=True), False))
+    self.assertTrue(waits_for_driver(car(v=0), True))  # the blinker is cancelled
     for state in (car(v=0), car(v=0, left=True, right=True), car(v=0, left=True, gas=True), car(v=2, left=True)):
+      self.assertFalse(waits_for_driver(state, False))
+    for state in (car(v=0, gas=True), car(v=2)):
       self.assertFalse(waits_for_driver(state, True))
-    self.assertFalse(waits_for_driver(car(v=0, left=True), False))
 
-  def test_not_asked_again_while_turning(self):
-    self.assertIn(Desire.turnRight, run(self.helper, car(right=True), 2))
-    desires = run(self.helper, car(right=True, angle=-200), 3 * TURN_REPEAT_TIME)
-    self.assertEqual(set(desires), {Desire.none})
-    self.assertEqual(set(run(self.helper, car(), 1)), {Desire.none})  # the blinker cancels
-    self.assertIn(Desire.turnRight, run(self.helper, car(right=True), 2))  # the next turn
+  def test_not_asked_again_in_the_same_turn(self):
+    for state, turn, sign in (('right', Desire.turnRight, -1), ('left', Desire.turnLeft, 1)):
+      self.assertIn(turn, run(self.helper, car(**{state: True}), 2))
+      for angle in (100, 300, 200, 50, 0):  # through the turn and out of it, with the blinker still on
+        self.assertEqual(set(run(self.helper, car(angle=sign * angle, **{state: True}), 3)), {Desire.none})
+      run(self.helper, car(), 6)
+      self.assertIn(turn, run(self.helper, car(**{state: True}), 2))  # the next turn
+      run(self.helper, car(), 6)
+
+  def test_not_asked_when_engaged_halfway_a_turn(self):
+    run(self.helper, car(left=True, angle=100), 2, active=False)
+    for angle in (100, 30):
+      self.assertEqual(set(run(self.helper, car(left=True, angle=angle), 8)), {Desire.none})
+
+  def test_asked_again_after_waiting_halfway_a_turn(self):
+    run(self.helper, car(right=True, angle=-150), 2)
+    run(self.helper, car(v=0, right=True, angle=-150), 8)
+    self.assertIn(Desire.turnRight, run(self.helper, car(v=1, right=True, angle=-150, gas=True), 1))
+
+  def test_change_of_direction(self):
+    self.assertIn(Desire.turnLeft, run(self.helper, car(left=True), 2))
+    desires = run(self.helper, car(right=True), 3)
+    self.assertNotIn(Desire.turnLeft, desires)
+    self.assertAlmostEqual(pulses(desires, Desire.turnRight)[0] * DT_MDL, TURN_CONFIRM_TIME, delta=.1)
+    self.assertEqual(set(run(DesireHelper(low_speed_turns=True), car(left=True), .9)), {Desire.none})  # flicked the wrong way
 
   def test_never_asked_in_quick_succession(self):
     """Around 32 km/h, or with EliPilot or the blinker going on and off: instructions that add up make the model spin around."""
