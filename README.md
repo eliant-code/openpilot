@@ -2,7 +2,7 @@
 
 EliPilot is a personal fork of [openpilot 1.0](https://github.com/commaai/openpilot/commit/5df3948e31e94c423a7402d06a19d7c3cf64383d)
 for a Ford Focus Mk4 and a comma four. It combines [BluePilot](https://github.com/BluePilotDev/bluepilot-lateral)
-steering with a choice of Ford or EliPilot cruise control.
+steering with a choice of Ford or EliPilot cruise control, and adds optional low-speed turns and navigation.
 
 **Check your installation** in **Settings → Software**. The version should read **1.0** and the branch
 should be **`elipilot`**. The installer at `openpilot.comma.ai` installs comma.ai’s standard release.
@@ -31,12 +31,37 @@ Cruise buttons let you override the maximum until the next sign change. Check th
 | --- | --- |
 | Driving → Ford steering | **Angle** and **Curvature (Ford)** use BluePilot. **Curvature (default)** uses openpilot’s standard Ford steering. |
 | Driving → Low-speed steering | In Angle mode, choose the steering strength. With a boost selected, **Low-speed steering below** sets the speed threshold. |
+| Driving → Low-speed turns | Off by default. See [Low-speed turns](#low-speed-turns). |
 | Driving → Driving personality | In Self-drive, Aggressive follows more closely. Relaxed uses Standard’s following distance with gentler acceleration. |
 | Driving → Always-on driver monitor | Enable attention monitoring while disengaged. Version 1.0 can still issue sleep alerts with this setting off. |
 | Device → Stay on after car off | Choose Default, 15, 30 or 60 minutes. Low battery voltage can trigger an earlier shutdown. |
+| Developer → Navigation (alpha) | Off by default. See [Navigation](#navigation). |
 | Software → Update error | If an update fails, tap this tile to see the latest error before rebooting. |
 
-Change steering and speed-sign settings with the car off. They apply on the next drive.
+Change steering, low-speed turn and speed-sign settings with the car off. They apply on the next drive.
+
+## Low-speed turns
+
+Below 32 km/h, the indicator asks the driving model to turn into a side street or at an intersection.
+This is experimental. The car may not turn, or may turn too little.
+
+- **It does not give way for you.** Watch for traffic and pedestrians, and be ready to steer or brake.
+- **Cancelling the indicator does not cancel the turn at once.** The model remembers a request for up to 6.6 seconds.
+- **In Self-drive, it waits after a stop.** If the car stops with the indicator on, it moves off only when you press
+  the accelerator. A chime sounds when the car ahead moves or the model wants to go. It does not mean that the light
+  is green or that the way is clear, and it can stay silent.
+- **In Ford mode, there is no wait and no chime.** Ford’s cruise decides when to move off.
+
+## Navigation
+
+Navigation shows a route map and turn-by-turn directions. It is display only: the car does not follow the route.
+It works without comma prime and has no live traffic. Routes are planned on the device.
+
+The map covers Australia. It downloads over Wi-Fi with the car off and takes about 1.8 GB.
+**Developer → Send destinations** shows the address and code that an iPhone shortcut needs to send a destination.
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the
+Open Database License.
 
 ## Updates and testing
 
@@ -53,101 +78,12 @@ Software tests alone cannot verify how a particular car will behave on the road.
 
 ---
 
-<details>
-<summary>Upstream openpilot documentation, installers and test badges from comma.ai</summary>
+## About openpilot
 
-<div align="center" style="text-align: center;">
-
-<h1>openpilot</h1>
-
-<p>
-  <b>openpilot is an operating system for robotics.</b>
-  <br>
-  Currently, it upgrades the driver assistance system in 325+ supported cars.
-</p>
-
-<h3>
-  <a href="https://docs.comma.ai">Docs</a>
-  <span> · </span>
-  <a href="https://docs.comma.ai/contributing/roadmap/">Roadmap</a>
-  <span> · </span>
-  <a href="https://github.com/commaai/openpilot/blob/master/docs/CONTRIBUTING.md">Contribute</a>
-  <span> · </span>
-  <a href="https://discord.comma.ai">Community</a>
-  <span> · </span>
-  <a href="https://comma.ai/shop">Try it on a comma four</a>
-</h3>
-
-Quick start: `bash <(curl -fsSL openpilot.comma.ai)`
-
-[![openpilot tests](https://github.com/commaai/openpilot/actions/workflows/tests.yaml/badge.svg)](https://github.com/commaai/openpilot/actions/workflows/tests.yaml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![X Follow](https://img.shields.io/twitter/follow/comma_ai)](https://x.com/comma_ai)
-[![Discord](https://img.shields.io/discord/469524606043160576)](https://discord.comma.ai)
-
-</div>
-
-<table>
-  <tr>
-    <td><a href="https://youtu.be/NmBfgOanCyk" title="Video By Greer Viau"><img src="https://github.com/commaai/openpilot/assets/8762862/2f7112ae-f748-4f39-b617-fabd689c3772"></a></td>
-    <td><a href="https://youtu.be/VHKyqZ7t8Gw" title="Video By Logan LeGrand"><img src="https://github.com/commaai/openpilot/assets/8762862/92351544-2833-40d7-9e0b-7ef7ae37ec4c"></a></td>
-    <td><a href="https://youtu.be/SUIZYzxtMQs" title="A drive to Taco Bell"><img src="https://github.com/commaai/openpilot/assets/8762862/05ceefc5-2628-439c-a9b2-89ce77dc6f63"></a></td>
-  </tr>
-</table>
-
-
-## Using openpilot in a car
-
-To use openpilot in a car, you need four things:
-1. **Supported Device:** a comma four, available at [comma.ai/shop/comma-four](https://comma.ai/shop/comma-four).
-2. **Software:** The setup procedure for the comma four allows users to enter a URL for custom software. Use the URL `openpilot.comma.ai` to install the release version.
-3. **Supported Car:** Ensure that you have one of [the 325+ supported cars](docs/CARS.md).
-4. **Car Harness:** You will also need a [car harness](https://comma.ai/shop/car-harness) to connect your comma four to your car.
-
-We have detailed instructions for [how to install the harness and device in a car](https://comma.ai/setup). Note that it's possible to run openpilot on [other hardware](https://blog.comma.ai/self-driving-car-for-free/), although it's not plug-and-play.
-
-
-### Branches
-
-Running `master` and other branches directly is supported, but it's recommended to run one of the following prebuilt branches:
-
-| comma four branch      | comma 3X branch        | URL                                    | description                                                                         |
-|------------------------|------------------------|----------------------------------------|-------------------------------------------------------------------------------------|
-| `release-mici`         | `release-tizi`         | openpilot.comma.ai                     | This is openpilot's release branch.                                                 |
-| `release-mici-staging` | `release-tizi-staging` | openpilot-test.comma.ai                | This is the staging branch for releases. Use it to get new releases slightly early. |
-| `nightly`              | `nightly`              | openpilot-nightly.comma.ai             | This is the bleeding edge development branch. Do not expect this to be stable.      |
-| `nightly-dev`          | `nightly-dev`          | installer.comma.ai/commaai/nightly-dev | Same as nightly, but includes experimental development features for some cars.      |
-
-For [chestnut](https://comma.ai/shop/chestnut), use the following installer URLs:
-
-| branch                       | URL                                                        | description                                                                         |
-|------------------------------|------------------------------------------------------------|-------------------------------------------------------------------------------------|
-| `nightly-chestnut`           | installer.comma.ai/commaai/nightly-chestnut                | This is the bleeding edge development branch. Do not expect this to be stable.      |
-| `nightly-chestnut-dev`       | installer.comma.ai/commaai/nightly-chestnut-dev            | Same as nightly, but includes experimental development features for some cars.      |
-
-## To start developing openpilot
-
-openpilot is developed by [comma](https://comma.ai/) and by users like you. We welcome both pull requests and issues on [GitHub](https://github.com/commaai/openpilot).
-
-* Join the [community Discord](https://discord.comma.ai)
-* Check out [the contributing docs](docs/CONTRIBUTING.md)
-* Check out the [openpilot tools](tools/)
-* Code documentation lives at [docs.comma.ai](https://docs.comma.ai)
-* Information about running openpilot lives on the [community wiki](https://github.com/commaai/openpilot/wiki)
-
-Want to get paid to work on openpilot? [comma is hiring](https://comma.ai/jobs#open-positions) and offers lots of [bounties](https://comma.ai/bounties) for external contributors.
-
-## Safety and Testing
-
-* openpilot observes [ISO26262](https://en.wikipedia.org/wiki/ISO_26262) guidelines, see [SAFETY.md](docs/SAFETY.md) for more details.
-* openpilot has software-in-the-loop [tests](.github/workflows/tests.yaml) that run on every commit.
-* The code enforcing the safety model is written in C, see [opendbc](https://github.com/commaai/opendbc#code-rigor) and [panda](https://github.com/commaai/panda#code-rigor) code rigor for more details.
-* opendbc has software-in-the-loop [safety tests](https://github.com/commaai/opendbc/tree/master/opendbc/safety/tests) for every supported car.
-* Internally, we have a hardware-in-the-loop [test suite](alfred.toml) that builds and tests openpilot on device.
-* panda has additional hardware-in-the-loop [tests](https://github.com/commaai/panda/tree/master/tests/hitl).
-* We run the latest openpilot in a testing closet containing 10 comma devices continuously replaying routes.
-
-</details>
+openpilot is made by [comma.ai](https://comma.ai) and its contributors. See the
+[openpilot repository](https://github.com/commaai/openpilot), [documentation](https://docs.comma.ai) and
+[installation guide](https://comma.ai/setup). Its notes on [safety](docs/SAFETY.md) and
+[limitations](docs/LIMITATIONS.md) also apply here.
 
 <details>
 <summary>MIT Licensed</summary>
@@ -163,6 +99,8 @@ NO WARRANTY EXPRESSED OR IMPLIED.**
 
 <details>
 <summary>User Data and comma Account</summary>
+
+EliPilot still sends driving data to comma.ai. The text below is comma.ai’s, so “we” and “our” mean comma.ai.
 
 By default, openpilot uploads driving data to our servers. You can also access your data through [comma connect](https://connect.comma.ai/). We use your data to train better models and improve openpilot for everyone.
 

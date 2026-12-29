@@ -59,7 +59,7 @@ class DrivingLayoutMici(NavScroller):
     low_speed_turns = BigParamControl("low-speed turns", "LowSpeedTurns",
                                       description="Below 20 mph (32 km/h), your turn signal asks EliPilot to turn into a side street " +
                                                   "or at an intersection.\n" +
-                                                  "After a stop with the signal on, it waits for you to press the accelerator. " +
+                                                  "In self-drive, after a stop with the signal on, it waits for you to press the accelerator. " +
                                                   "A chime tells you when to check.\n" +
                                                   "It does not give way for you. Keep your hands on the wheel and be ready to brake.\n" +
                                                   "Change with the car off; it applies at the next drive.")
