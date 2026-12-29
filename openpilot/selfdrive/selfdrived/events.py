@@ -805,6 +805,23 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
     ET.NO_ENTRY: too_distracted_alert,
   },
 
+  # EliPilot: neither says that it is safe or that the light is green, only that it is time to look
+  EventName.turnLeadMoved: {
+    ET.WARNING: Alert(
+      "Car Ahead Moved",
+      "Press Accelerator When Safe",
+      AlertStatus.normal, AlertSize.mid,
+      Priority.LOW, VisualAlert.none, AudibleAlert.preAlert, 3.),
+  },
+
+  EventName.turnModelGo: {
+    ET.WARNING: Alert(
+      "Check Traffic",
+      "Press Accelerator When Safe",
+      AlertStatus.normal, AlertSize.mid,
+      Priority.LOW, VisualAlert.none, AudibleAlert.preAlert, 3.),
+  },
+
   EventName.excessiveActuation: {
     ET.SOFT_DISABLE: soft_disable_alert("Excessive Actuation"),
     ET.NO_ENTRY: NoEntryAlert("Excessive Actuation"),

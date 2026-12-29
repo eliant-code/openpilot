@@ -131,6 +131,8 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     excessiveActuation @96;
     bigModelLoading @100;
     bigModelFailed @102;
+    turnLeadMoved @107;  # EliPilot
+    turnModelGo @108;  # EliPilot
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;

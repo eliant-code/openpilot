@@ -18,6 +18,7 @@ from openpilot.common.gps import get_gps_location_service
 
 from openpilot.selfdrive.car.car_events import CarEvents
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
+from openpilot.selfdrive.controls.lib.turn_chime import TurnChime
 from openpilot.selfdrive.selfdrived.events import Events, ET
 from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
 from openpilot.selfdrive.selfdrived.state import StateMachine
@@ -101,6 +102,8 @@ class SelfdriveD:
     self.is_metric = self.params.get_bool("IsMetric")
     self.is_ldw_enabled = self.params.get_bool("IsLdwEnabled")
     self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
+    self.low_speed_turns = self.params.get_bool("LowSpeedTurns")  # EliPilot
+    self.turn_chime = TurnChime(DT_CTRL)
     self.chestnut_loading = self.params.get_bool("ChestnutLoading")
     self.chestnut_active = self.params.get("ChestnutActive")
     openpilot_enabled = self.params.get_bool("OpenpilotEnabledToggle")
@@ -334,6 +337,12 @@ class SelfdriveD:
     elif self.sm['modelV2'].meta.laneChangeState in (LaneChangeState.laneChangeStarting,
                                                     LaneChangeState.laneChangeFinishing):
       self.events.add(EventName.laneChange)
+
+    # EliPilot: the car waits for the accelerator with its blinker on (controls/lib/longitudinal_planner.py)
+    waits = self.low_speed_turns and self.enabled and self.CP.openpilotLongitudinalControl
+    chime = self.turn_chime.update(CS, waits, self.sm['radarState'].leadOne, self.sm['modelV2'].action.shouldStop)
+    if chime is not None:
+      self.events.add(EventName.turnLeadMoved if chime == 'lead' else EventName.turnModelGo)
 
     for i, pandaState in enumerate(self.sm['pandaStates']):
       # All pandas must match the list of safetyConfigs, and if outside this list, must be silent or noOutput
