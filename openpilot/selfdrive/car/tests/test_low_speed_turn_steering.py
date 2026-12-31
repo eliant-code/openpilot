@@ -39,7 +39,7 @@ def model_message(curvature, v):
 
 
 class TestLowSpeedTurnSteering(OpenpilotTestCase):
-  def drive(self, enabled, side, v=4.5, peak=.08, mode=0, blinker=True):
+  def drive(self, enabled, side, v=4.5, peak=.08, mode=0, blinker=True, turning=0.):
     """8 s: straight, 3 s of turn, straight. Returns (path angle, curvature) sent, positive to that side, and the frames refused."""
     params = Params()
     params.put("FordSteeringMode", mode, block=True)
@@ -61,13 +61,14 @@ class TestLowSpeedTurnSteering(OpenpilotTestCase):
       now = frame * .01
       safety.set_timer(frame * 10000)
       if frame % 5 == 0:
-        model = model_message(lambda ahead, now=now: plan(now + ahead), v)
+        # as the driving model's plan does, it starts from how the car turns now
+        model = model_message(lambda ahead, now=now: plan(now + ahead) * float(np.interp(ahead, [0., .8], [turning, 1.])), v)
       host.update(Messages(modelV2=model, vehicleParameters=vehicle, lateralDelay=delay))
       signal = (1 if side < 0 else 2) if blinker else 0
-      # the wheel stands still: the car turns less than asked all the way
+      # turning: how much of the plan the car turns now (0: the wheel stands still, less than asked all the way)
       can = [packer.make_can_msg("BrakeSysFeatures", 0, {"Veh_V_ActlBrk": v * 3.6, "VehVActlBrk_D_Qf": 3}),
              packer.make_can_msg("EngVehicleSpThrottle2", 0, {"Veh_V_ActlEng": v * 3.6, "VehVActlEng_D_Qf": 3}),
-             packer.make_can_msg("Yaw_Data_FD1", 0, {"VehYaw_W_Actl": 0., "VehYawWActl_D_Qf": 3}),
+             packer.make_can_msg("Yaw_Data_FD1", 0, {"VehYaw_W_Actl": -plan(now) * v * turning, "VehYawWActl_D_Qf": 3}),
              packer.make_can_msg("EngBrakeData", 0, {"CcStat_D_Actl": 5}),
              packer.make_can_msg("Steering_Data_FD1", 0, {"TurnLghtSwtch_D_Stat": signal})]
       for addr, dat, bus in can:
