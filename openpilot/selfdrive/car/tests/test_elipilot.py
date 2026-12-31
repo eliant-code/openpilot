@@ -13,8 +13,7 @@ class TestEliPilot(OpenpilotTestCase):
   def test_focus_cruise_and_steering_modes(self):
     params = Params()
     params.put("FordSpeedSignTolerance", 5, block=True)
-    params.put("FordLowSpeedFactor", 2, block=True)
-    params.put("FordLowSpeedBelow", 3, block=True)
+    params.put_bool("LowSpeedTurns", True, block=True)
     for mode, self_drive, signs in product(range(3), (False, True), (False, True)):
       with self.subTest(mode=mode, self_drive=self_drive, signs=signs):
         params.put("FordSteeringMode", mode, block=True)
@@ -30,5 +29,4 @@ class TestEliPilot(OpenpilotTestCase):
         self.assertEqual(ci.CS.speed_sign_tolerance_kph, 5)
         self.assertEqual(bool(bp_safety_param(cp)), mode != 2)
         self.assertEqual(host.settings["FordPrefLateralControl"], "1" if mode == 0 else "0")
-        self.assertEqual(host.settings["FordLowSpeedFactor_ang"], "1.2")
-        self.assertEqual(host.settings["FordLowSpeedBoostBelow_ang"], "35")
+        self.assertEqual(host.settings["LowSpeedTurns_ang"], "1")

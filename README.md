@@ -30,7 +30,6 @@ Cruise buttons let you override the maximum until the next sign change. Check th
 | Where to look | What you can change |
 | --- | --- |
 | Driving → Ford steering | **Angle** and **Curvature (Ford)** use BluePilot. **Curvature (default)** uses openpilot’s standard Ford steering. |
-| Driving → Low-speed steering | In Angle mode, choose the steering strength. With a boost selected, **Low-speed steering below** sets the speed threshold. |
 | Driving → Low-speed turns | Off by default. See [Low-speed turns](#low-speed-turns). |
 | Driving → Driving personality | In Self-drive, Aggressive follows more closely. Relaxed uses Standard’s following distance with gentler acceleration. |
 | Driving → Always-on driver monitor | Enable attention monitoring while disengaged. Version 1.0 can still issue sleep alerts with this setting off. |
@@ -43,7 +42,9 @@ Change steering, low-speed turn and speed-sign settings with the car off. They a
 ## Low-speed turns
 
 Below 32 km/h, the indicator asks the driving model to turn into a side street or at an intersection.
-This is experimental. The car may not turn, or may turn too little.
+In Angle mode, the car uses its full steering effort while it turns to the side of the indicator. The rack still
+turns the wheel slowly and not all the way, so expect to help in tight turns at any speed. This is experimental. The car
+may not turn, or may turn too little.
 
 - **It does not give way for you.** Watch for traffic and pedestrians, and be ready to steer or brake.
 - **Cancelling the indicator does not cancel the turn at once.** The model remembers a request for up to 6.6 seconds.

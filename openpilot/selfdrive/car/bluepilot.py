@@ -2,8 +2,7 @@
 
 Upstream openpilot has no settings UI or CarControl extension for the library, so:
 - settings come from bluepilot_settings.json at the repo root, read once at startup, except the steering
-  mode and low-speed steering, which are params (driving settings on the device: FordSteeringMode,
-  FordLowSpeedFactor, FordLowSpeedBelow);
+  mode and low-speed turns, which are params (driving settings on the device: FordSteeringMode, LowSpeedTurns);
 - the startup safety bits are ORed into the Ford safetyParam before CarParams is written for pandad;
 - every frame, the model / vehicle-parameter inputs are copied into the Ford CarController's FrameInputs.
 """
@@ -23,10 +22,6 @@ STEERING_MODES = {
   1: ("0", "0"),  # curvature (BluePilot)
   2: ("1", "0"),  # curvature (comma stock): BluePilot lateral off, upstream Ford lateral and safety verbatim
 }
-
-# FordLowSpeedFactor / FordLowSpeedBelow param index -> BluePilot settings (angle steering only)
-LOW_SPEED_FACTORS = (1.0, 1.1, 1.2, 1.3, 1.4, 1.5)
-LOW_SPEED_BELOW_KPH = (20, 25, 30, 35, 40, 50)
 
 
 def _text(v) -> str:
@@ -50,13 +45,7 @@ def load_settings() -> dict[str, str]:
   except Exception:
     mode = 0
   settings["disable_BP_lat_UI"], settings["FordPrefLateralControl"] = STEERING_MODES.get(mode, STEERING_MODES[0])
-  try:
-    factor = LOW_SPEED_FACTORS[int(params.get("FordLowSpeedFactor") or 0)]
-    below = LOW_SPEED_BELOW_KPH[int(params.get("FordLowSpeedBelow") or 0)]
-  except Exception:
-    factor, below = 1.0, 30
-  if factor != 1.0:
-    settings["FordLowSpeedFactor_ang"], settings["FordLowSpeedBoostBelow_ang"] = _text(factor), _text(below)
+  settings["LowSpeedTurns_ang"] = _text(params.get_bool("LowSpeedTurns"))
   return settings
 
 
@@ -127,4 +116,5 @@ class BluePilotHost:
     li.roll = float(vp.roll)
     li.angleOffsetDeg = float(vp.angleOffsetDeg)
     li.lateralDelay = float(sm['lateralDelay'].lateralDelay)
+    li.pathSpeed = list(md.velocity.x)
     li.valid = True
