@@ -46,6 +46,9 @@ In Angle mode, the car uses its full steering effort while it turns to the side 
 turns the wheel slowly and not all the way, so expect to help in tight turns at any speed. This is experimental. The car
 may not turn, or may turn too little.
 
+You can push the wheel along with the turn and EliPilot keeps steering. If you turn further than it plans, or push the
+other way, it lets go and you steer.
+
 - **It does not give way for you.** Watch for traffic and pedestrians, and be ready to steer or brake.
 - **Cancelling the indicator does not cancel the turn at once.** The model remembers a request for up to 6.6 seconds.
 - **In Self-drive, it waits after a stop.** If the car stops with the indicator on, it moves off only when you press

@@ -39,7 +39,7 @@ def model_message(curvature, v):
 
 
 class TestLowSpeedTurnSteering(OpenpilotTestCase):
-  def drive(self, enabled, side, v=4.5, peak=.08, mode=0, blinker=True, turning=0.):
+  def drive(self, enabled, side, v=4.5, peak=.08, mode=0, blinker=True, turning=0., push=0.):
     """8 s: straight, 3 s of turn, straight. Returns (path angle, curvature) sent, positive to that side, and the frames refused."""
     params = Params()
     params.put("FordSteeringMode", mode, block=True)
@@ -69,6 +69,8 @@ class TestLowSpeedTurnSteering(OpenpilotTestCase):
       can = [packer.make_can_msg("BrakeSysFeatures", 0, {"Veh_V_ActlBrk": v * 3.6, "VehVActlBrk_D_Qf": 3}),
              packer.make_can_msg("EngVehicleSpThrottle2", 0, {"Veh_V_ActlEng": v * 3.6, "VehVActlEng_D_Qf": 3}),
              packer.make_can_msg("Yaw_Data_FD1", 0, {"VehYaw_W_Actl": -plan(now) * v * turning, "VehYawWActl_D_Qf": 3}),
+             packer.make_can_msg("SteeringPinion_Data", 0, {"StePinComp_An_Est": -plan(now) * 2330 * turning, "StePinCompAnEst_D_Qf": 3}),
+             packer.make_can_msg("EPAS_INFO", 0, {"SteeringColumnTorque": -side * push if abs(plan(now)) > .01 else 0.}),
              packer.make_can_msg("EngBrakeData", 0, {"CcStat_D_Actl": 5}),
              packer.make_can_msg("Steering_Data_FD1", 0, {"TurnLghtSwtch_D_Stat": signal})]
       for addr, dat, bus in can:
@@ -98,6 +100,26 @@ class TestLowSpeedTurnSteering(OpenpilotTestCase):
           self.assertGreater(sent[:, 1].max(), .019)
           self.assertGreater(sent.min(), -.05)  # never much to the other side
           np.testing.assert_allclose(sent[-10:], 0., atol=.002)  # and lets go at the end
+
+  def test_keeps_steering_while_the_driver_helps(self):
+    # push: Nm into the turn. The wheel is beyond 45 deg for over 3 s, which counts as the driver taking over otherwise
+    for side in (-1, 1):
+      for v in (2.5, 4.5, 8.):
+        with self.subTest(side=side, v=v):
+          turn = {'side': side, 'v': v, 'turning': .7, 'peak': .06}
+          sent, refused = self.drive(True, push=2.5, **turn)
+          self.assertEqual(refused, 0)
+          alone, _ = self.drive(True, **turn)
+          self.assertGreaterEqual((sent - alone).min(), -1e-3)  # never less than without the help
+          self.assertGreater(sent[50:84].sum(axis=1).min(), .1)
+          self.assertGreater(sent[80:100, 1].min(), .01)
+          for other in ({'push': -2.5}, {'push': 2.5, 'blinker': False}):  # against the turn, and without the blinker
+            sent, refused = self.drive(True, **(turn | other))
+            self.assertEqual(refused, 0)
+            np.testing.assert_allclose(sent[85:100], 0., atol=1e-3)
+          sent, refused = self.drive(False, push=2.5, **turn)  # option off: as it was
+          self.assertEqual(refused, 0)
+          np.testing.assert_allclose(sent[85:100], 0., atol=1e-3)
 
   def test_curvature_only_when_it_is_on_and_indicated(self):
     for kwargs in ({'enabled': False}, {'enabled': True, 'blinker': False}, {'enabled': True, 'v': 9.2}, {'enabled': True, 'peak': .004}):
